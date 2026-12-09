@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    // https://nodejs.org/docs/latest/api/typescript.html#type-stripping
+    "noEmit": true, // Optional - see note below
+    "target": "esnext",
+    "module": "nodenext",
+    "rewriteRelativeImportExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+
+    "strict": true,
+    "types": ["node"],
+    "rootDir": "./src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}
