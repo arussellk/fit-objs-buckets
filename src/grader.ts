@@ -72,15 +72,34 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     };
   }
 
-  // TODO check for placements that exceed absolute bucket size
   // TODO check for objects that are placed more than once
 
-  const gradedBuckets = buckets.map((bucket: Bucket) => {
+  const bucketAndObjsInBuckets: {
+    bucket: Bucket;
+    objsInBucket: Obj[];
+  }[] = buckets.map((bucket: Bucket) => {
     const objsInBucket: Obj[] = fit.placements
       .filter((p: Placement) => p.bucketId === bucket.id)
       .map((p: Placement) => p.objId)
       .map((objId: Obj["id"]) => objById[objId]);
 
+    return { bucket, objsInBucket };
+  });
+
+  const overfilledBuckets = bucketAndObjsInBuckets.filter(
+    ({ bucket, objsInBucket }) => objsInBucket.length > bucket.n,
+  );
+  if (overfilledBuckets.length > 0) {
+    return {
+      verdict: "invalid",
+      errors: overfilledBuckets.map(
+        (x) =>
+          `Bucket is overfilled: ${x.bucket.id} has ${x.objsInBucket.length} placements, should have max ${x.bucket.n}`,
+      ),
+    };
+  }
+
+  const gradedBuckets = bucketAndObjsInBuckets.map(({ bucket, objsInBucket }) => {
     const gradedReqs = bucket.fuzzyReqs.map((r: Req) => {
       const objsWithReq = objsInBucket.filter((x) => x.attrs.includes(r.attr));
 

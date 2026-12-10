@@ -42,6 +42,21 @@ describe("grader", () => {
     } satisfies ReportCard);
   });
 
+  it("checks for overfilled bucket", () => {
+    const rc = gradeFit(
+      [makeBucket({ id: "b1", n: 1 })],
+      [makeObj({ id: "o1" }), makeObj({ id: "o2" })],
+      makeFit({
+        placements: [makePlacement("b1", "o1"), makePlacement("b1", "o2")],
+      }),
+    );
+
+    assert.deepEqual(rc, {
+      verdict: "invalid",
+      errors: ["Bucket is overfilled: b1 has 2 placements, should have max 1"],
+    } satisfies ReportCard);
+  });
+
   it("tracks incomplete progress with warnings", () => {
     const rc = gradeFit(
       [
