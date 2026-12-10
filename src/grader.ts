@@ -1,4 +1,4 @@
-interface Bucket {
+export interface Bucket {
   id: `b${number}`;
   /** the number of objects we want assigned to this bucket */
   n: number;
@@ -18,16 +18,16 @@ interface Req {
  * Closed set to simplify this example and delegate checks to the compiler.
  */
 type Attr = "red" | "green" | "blue" | "striped" | "spotted" | "small" | "medium" | "large";
-interface Obj {
+export interface Obj {
   id: `o${number}`;
   attrs: Attr[];
 }
 
-interface Fit {
+export interface Fit {
   placements: Placement[];
 }
 /** The assignment of an object to a bucket. */
-interface Placement {
+export interface Placement {
   bucketId: Bucket["id"];
   objId: Obj["id"];
 }

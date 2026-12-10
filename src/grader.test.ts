@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { describe, it } from "node:test";
 
 import { gradeFit } from "./grader.ts";
-import type { ReportCard } from "./grader.ts";
+import type { Bucket, Fit, Obj, Placement, ReportCard } from "./grader.ts";
 
 describe("grader", () => {
   it("runs", () => {
@@ -11,28 +11,9 @@ describe("grader", () => {
 
   it("checks for unknown buckets,objs", () => {
     const rc = gradeFit(
-      [
-        {
-          id: "b1",
-          n: 1,
-          attrs: [],
-          fuzzyReqs: [],
-        },
-      ],
-      [
-        {
-          id: "o1",
-          attrs: [],
-        },
-      ],
-      {
-        placements: [
-          {
-            bucketId: "b2",
-            objId: "o2",
-          },
-        ],
-      },
+      [makeBucket({ id: "b1", n: 1 })],
+      [makeObj({ id: "o1" })],
+      makeFit({ placements: [makePlacement("b2", "o2")] }),
     );
 
     assert.deepEqual(rc, {
@@ -43,28 +24,16 @@ describe("grader", () => {
 
   it("checks for clearly invalid assignment", () => {
     const rc = gradeFit(
+      [makeBucket({ id: "b1", n: 1, attrs: ["blue"] })],
       [
-        {
-          id: "b1",
-          n: 1,
-          attrs: ["blue"],
-          fuzzyReqs: [],
-        },
-      ],
-      [
-        {
+        makeObj({
           id: "o1",
           attrs: ["green"],
-        },
+        }),
       ],
-      {
-        placements: [
-          {
-            bucketId: "b1",
-            objId: "o1",
-          },
-        ],
-      },
+      makeFit({
+        placements: [makePlacement("b1", "o1")],
+      }),
     );
 
     assert.deepEqual(rc, {
@@ -76,7 +45,7 @@ describe("grader", () => {
   it("tracks incomplete progress with warnings", () => {
     const rc = gradeFit(
       [
-        {
+        makeBucket({
           id: "b1",
           n: 4,
           attrs: ["green"],
@@ -87,22 +56,10 @@ describe("grader", () => {
               max: 3,
             },
           ],
-        },
+        }),
       ],
-      [
-        {
-          id: "o1",
-          attrs: ["green", "striped"],
-        },
-      ],
-      {
-        placements: [
-          {
-            bucketId: "b1",
-            objId: "o1",
-          },
-        ],
-      },
+      [makeObj({ id: "o1", attrs: ["green", "striped"] })],
+      makeFit({ placements: [makePlacement("b1", "o1")] }),
     );
 
     assert.deepEqual(rc, {
@@ -114,4 +71,22 @@ describe("grader", () => {
       ],
     } satisfies ReportCard);
   });
+});
+
+const makeBucket = (b: Partial<Bucket>): Bucket => ({
+  id: b.id ?? "b0",
+  n: b.n ?? 0,
+  attrs: b.attrs ?? [],
+  fuzzyReqs: b.fuzzyReqs ?? [],
+});
+const makeFit = (f: Partial<Fit>): Fit => ({
+  placements: f.placements ?? [],
+});
+const makeObj = (o: Partial<Obj>): Obj => ({
+  id: o.id ?? "o0",
+  attrs: o.attrs ?? [],
+});
+const makePlacement = (bucketId: Placement["bucketId"], objId: Placement["objId"]): Placement => ({
+  bucketId,
+  objId,
 });
