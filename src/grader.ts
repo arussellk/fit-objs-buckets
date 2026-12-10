@@ -29,16 +29,26 @@ interface Placement {
   objId: Obj["id"];
 }
 
-interface ReportCard {
-  score: number;
-  verdict:
-    | "invalid" // the fit contains serious problems; DO NOT USE THIS FIT
-    | "incomplete" // the fit is incomplete
-    | "complete"; // the fit has filled each bucket
-}
+export type ReportCard =
+  | { verdict: "invalid"; errors: string[] } // the fit has serious problems; DO NOT USE THIS FIT
+  | { verdict: "incomplete"; score: number } // the fit is incomplete
+  | { verdict: "complete"; score: 1 }; // the fit has filled every bucket
 
 export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCard {
-  // TODO: find any placements that refer to unknown buckets or unknown objects
+  // check for placements that refer to unknown buckets or unknown objects
+  const knownBuckets = new Set(buckets.map((x) => x.id));
+  const knownObjs = new Set(objects.map((x) => x.id));
+  const badRefs = fit.placements.filter(
+    (x) => !knownBuckets.has(x.bucketId) || !knownObjs.has(x.objId),
+  );
+  if (badRefs.length > 0) {
+    return {
+      verdict: "invalid",
+      errors: badRefs.map(
+        (x) => `Placement refers to unknown bucket or obj: (${x.bucketId}, ${x.objId})`,
+      ),
+    };
+  }
 
   // TODO: find invalid assignments; exit if any
 
