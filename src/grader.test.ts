@@ -57,6 +57,21 @@ describe("grader", () => {
     } satisfies ReportCard);
   });
 
+  it("checks for reused obj", () => {
+    const rc = gradeFit(
+      [makeBucket({ id: "b1", n: 2 })],
+      [makeObj({ id: "o1" })],
+      makeFit({
+        placements: [makePlacement("b1", "o1"), makePlacement("b1", "o1")],
+      }),
+    );
+
+    assert.deepEqual(rc, {
+      verdict: "invalid",
+      errors: ["Obj is placed more than once. o1 is placed in b1,b1."],
+    } satisfies ReportCard);
+  });
+
   it("tracks incomplete progress with warnings", () => {
     const rc = gradeFit(
       [

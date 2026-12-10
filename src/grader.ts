@@ -53,6 +53,20 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     };
   }
 
+  // check for objects that are placed more than once
+  const reusedObjs = Object.entries(Object.groupBy(fit.placements, (x) => x.objId)).filter(
+    ([_id, objs]) => (objs ?? []).length > 1,
+  );
+  if (reusedObjs.length > 0) {
+    return {
+      verdict: "invalid",
+      errors: reusedObjs.map(
+        ([id, objs]) =>
+          `Obj is placed more than once. ${id} is placed in ${objs?.map((x) => x.bucketId).join()}.`,
+      ),
+    };
+  }
+
   // check for placements that violate absolute attribute requirements
   const bucketById = Object.fromEntries(buckets.map((x) => [x.id, x]));
   const objById = Object.fromEntries(objects.map((x) => [x.id, x]));
@@ -72,8 +86,6 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     };
   }
 
-  // TODO check for objects that are placed more than once
-
   const bucketAndObjsInBuckets: {
     bucket: Bucket;
     objsInBucket: Obj[];
@@ -86,6 +98,7 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     return { bucket, objsInBucket };
   });
 
+  // check for overfilled buckets
   const overfilledBuckets = bucketAndObjsInBuckets.filter(
     ({ bucket, objsInBucket }) => objsInBucket.length > bucket.n,
   );
