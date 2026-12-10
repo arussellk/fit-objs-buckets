@@ -107,10 +107,10 @@ describe("grader", () => {
 
     assert.deepEqual(rc, {
       verdict: "incomplete",
-      score: 0.5,
+      score: 0,
       warnings: [
         "Bucket 'b1' is underfilled (have 1, want 4)",
-        "Bucket req 'striped' is below range 2-3",
+        "Bucket req 'striped' is below desired range [2-3]",
       ],
     } satisfies ReportCard);
   });

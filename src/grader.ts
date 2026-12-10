@@ -88,10 +88,10 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
       let reqWarnings: string[];
       if (objsWithReq.length < r.min) {
         reqMiss = r.min - objsWithReq.length;
-        reqWarnings = [`Bucket req '${r.attr}' is below range ${r.min}-${r.max}`];
+        reqWarnings = [`Bucket req '${r.attr}' is below desired range [${r.min}-${r.max}]`];
       } else if (objsWithReq.length > r.max) {
         reqMiss = objsWithReq.length - r.max;
-        reqWarnings = [`Bucket req '${r.attr}' is above range ${r.min}-${r.max}`];
+        reqWarnings = [`Bucket req '${r.attr}' is above desired range [${r.min}-${r.max}]`];
       } else {
         reqMiss = 0;
         reqWarnings = [];
@@ -127,7 +127,7 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     };
   });
 
-  // TODO: define objective+loss function
+  const score = getScore(gradedBuckets);
   const warnings = gradedBuckets.flatMap((gb) => [
     ...gb.bucketWarnings,
     ...gb.gradedReqs.flatMap((gr) => gr.reqWarnings),
@@ -135,7 +135,7 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
   if (warnings.length > 0) {
     return {
       verdict: "incomplete",
-      score: 0.5,
+      score,
       warnings,
     };
   }
@@ -144,4 +144,42 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     score: 1,
     verdict: "complete",
   };
+}
+
+interface GradedBucket {
+  bucket: Pick<Bucket, "n">;
+  bucketMiss: number;
+  bucketWarnings: string[];
+  gradedReqs: GradedReq[];
+}
+interface GradedReq {
+  reqMiss: number;
+  reqWarnings: string[];
+}
+
+function getScore(gradedBuckets: GradedBucket[]): number {
+  const totalN = sum(gradedBuckets.map((gb) => gb.bucket.n));
+
+  // Root Mean Square Error (RMSE)
+  // - misses are proportional to their 'size'
+  // - misses are squared to penalize concentrating misses in one location
+  // - final unit is 'missed obj' instead of 'missed obj squared' to be more interpretable
+  const bucketMiss = Math.sqrt(
+    sum(gradedBuckets.map((gb) => (gb.bucket.n / totalN) * gb.bucketMiss ** 2)),
+  );
+  const reqMiss = Math.sqrt(
+    sum(
+      gradedBuckets.flatMap((gb) =>
+        gb.gradedReqs.map((gr) => (1 / gb.gradedReqs.length) * gr.reqMiss ** 2),
+      ),
+    ),
+  );
+
+  // NOTE: it is not necessary to scale by this fit's N, but it makes the scores more comparable between fits.
+  // NOTE: we can get a negative score because we include the sub-requirement misses.
+  const loss = bucketMiss + reqMiss;
+  return 1 - loss / totalN;
+}
+function sum(ns: number[]) {
+  return ns.reduce((acc, n) => acc + n, 0);
 }
