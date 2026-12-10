@@ -1,8 +1,9 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
 
+import type { Fit, Placement } from "./fit.ts";
 import { gradeFit } from "./grader.ts";
-import type { Bucket, Fit, Obj, Placement, ReportCard } from "./grader.ts";
+import type { Bucket, Obj, ReportCard } from "./grader.ts";
 
 describe("grader", () => {
   it("runs", () => {

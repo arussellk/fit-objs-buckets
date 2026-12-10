@@ -1,3 +1,5 @@
+import type { Fit, Placement } from "./fit.ts";
+
 export interface Bucket {
   id: `b${number}`;
   /** the number of objects we want assigned to this bucket */
@@ -21,15 +23,6 @@ type Attr = "red" | "green" | "blue" | "striped" | "spotted" | "small" | "medium
 export interface Obj {
   id: `o${number}`;
   attrs: Attr[];
-}
-
-export interface Fit {
-  placements: Placement[];
-}
-/** The assignment of an object to a bucket. */
-export interface Placement {
-  bucketId: Bucket["id"];
-  objId: Obj["id"];
 }
 
 export type ReportCard =
