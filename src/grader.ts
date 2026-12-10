@@ -1,7 +1,10 @@
 interface Bucket {
   id: `b${number}`;
+  /** the number of objects we want assigned to this bucket */
+  n: number;
   /** objects placed in this bucket must have the following attributes */
   attrs: Attr[];
+  /** objects placed in this bucket should have the following attribute distribution, as close as possible */
   fuzzyReqs: Req[];
 }
 interface Req {
@@ -31,7 +34,7 @@ interface Placement {
 
 export type ReportCard =
   | { verdict: "invalid"; errors: string[] } // the fit has serious problems; DO NOT USE THIS FIT
-  | { verdict: "incomplete"; score: number } // the fit is incomplete
+  | { verdict: "incomplete"; score: number; warnings: string[] } // the fit is incomplete
   | { verdict: "complete"; score: 1 }; // the fit has filled every bucket
 
 export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCard {
@@ -57,9 +60,8 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     const bucket = bucketById[x.bucketId];
     const obj = objById[x.objId];
 
-    const requirements = new Set(bucket.attrs);
     const objAttrs = new Set(obj.attrs);
-    return !objAttrs.isSubsetOf(requirements);
+    return !bucket.attrs.every((req) => objAttrs.has(req));
   });
   if (placementsMissingRequiredAttr.length > 0) {
     return {
@@ -70,7 +72,73 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     };
   }
 
-  // TODO: define object+loss function
+  // TODO check for placements that exceed absolute bucket size
+  // TODO check for objects that are placed more than once
+
+  const gradedBuckets = buckets.map((bucket: Bucket) => {
+    const objsInBucket: Obj[] = fit.placements
+      .filter((p: Placement) => p.bucketId === bucket.id)
+      .map((p: Placement) => p.objId)
+      .map((objId: Obj["id"]) => objById[objId]);
+
+    const gradedReqs = bucket.fuzzyReqs.map((r: Req) => {
+      const objsWithReq = objsInBucket.filter((x) => x.attrs.includes(r.attr));
+
+      let reqMiss: number;
+      let reqWarnings: string[];
+      if (objsWithReq.length < r.min) {
+        reqMiss = r.min - objsWithReq.length;
+        reqWarnings = [`Bucket req '${r.attr}' is below range ${r.min}-${r.max}`];
+      } else if (objsWithReq.length > r.max) {
+        reqMiss = objsWithReq.length - r.max;
+        reqWarnings = [`Bucket req '${r.attr}' is above range ${r.min}-${r.max}`];
+      } else {
+        reqMiss = 0;
+        reqWarnings = [];
+      }
+
+      return {
+        req: r,
+        objsWithReq,
+        reqMiss,
+        reqWarnings,
+      };
+    });
+
+    let bucketMiss: number;
+    let bucketWarnings: string[];
+    if (objsInBucket.length < bucket.n) {
+      bucketMiss = bucket.n - objsInBucket.length;
+      bucketWarnings = [
+        `Bucket '${bucket.id}' is underfilled (have ${objsInBucket.length}, want ${bucket.n})`,
+      ];
+    } else if (objsInBucket.length > bucket.n) {
+      throw new Error(`Overfilled bucket ${bucket.id} should have been checked earlier.`);
+    } else {
+      bucketMiss = 0;
+      bucketWarnings = [];
+    }
+
+    return {
+      bucket,
+      bucketMiss,
+      bucketWarnings,
+      gradedReqs,
+    };
+  });
+
+  // TODO: define objective+loss function
+  const warnings = gradedBuckets.flatMap((gb) => [
+    ...gb.bucketWarnings,
+    ...gb.gradedReqs.flatMap((gr) => gr.reqWarnings),
+  ]);
+  if (warnings.length > 0) {
+    return {
+      verdict: "incomplete",
+      score: 0.5,
+      warnings,
+    };
+  }
 
   return {
     score: 1,

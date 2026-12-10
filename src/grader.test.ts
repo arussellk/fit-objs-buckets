@@ -14,6 +14,7 @@ describe("grader", () => {
       [
         {
           id: "b1",
+          n: 1,
           attrs: [],
           fuzzyReqs: [],
         },
@@ -45,6 +46,7 @@ describe("grader", () => {
       [
         {
           id: "b1",
+          n: 1,
           attrs: ["blue"],
           fuzzyReqs: [],
         },
@@ -68,6 +70,48 @@ describe("grader", () => {
     assert.deepEqual(rc, {
       verdict: "invalid",
       errors: ["Placement is missing at least one required attribute: (b1, o1)"],
+    } satisfies ReportCard);
+  });
+
+  it("tracks incomplete progress with warnings", () => {
+    const rc = gradeFit(
+      [
+        {
+          id: "b1",
+          n: 4,
+          attrs: ["green"],
+          fuzzyReqs: [
+            {
+              attr: "striped",
+              min: 2,
+              max: 3,
+            },
+          ],
+        },
+      ],
+      [
+        {
+          id: "o1",
+          attrs: ["green", "striped"],
+        },
+      ],
+      {
+        placements: [
+          {
+            bucketId: "b1",
+            objId: "o1",
+          },
+        ],
+      },
+    );
+
+    assert.deepEqual(rc, {
+      verdict: "incomplete",
+      score: 0.5,
+      warnings: [
+        "Bucket 'b1' is underfilled (have 1, want 4)",
+        "Bucket req 'striped' is below range 2-3",
+      ],
     } satisfies ReportCard);
   });
 });
