@@ -39,4 +39,35 @@ describe("grader", () => {
       errors: ["Placement refers to unknown bucket or obj: (b2, o2)"],
     } satisfies ReportCard);
   });
+
+  it("checks for clearly invalid assignment", () => {
+    const rc = gradeFit(
+      [
+        {
+          id: "b1",
+          attrs: ["blue"],
+          fuzzyReqs: [],
+        },
+      ],
+      [
+        {
+          id: "o1",
+          attrs: ["green"],
+        },
+      ],
+      {
+        placements: [
+          {
+            bucketId: "b1",
+            objId: "o1",
+          },
+        ],
+      },
+    );
+
+    assert.deepEqual(rc, {
+      verdict: "invalid",
+      errors: ["Placement is missing at least one required attribute: (b1, o1)"],
+    } satisfies ReportCard);
+  });
 });

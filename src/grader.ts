@@ -50,7 +50,25 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     };
   }
 
-  // TODO: find invalid assignments; exit if any
+  // check for placements that violate absolute attribute requirements
+  const bucketById = Object.fromEntries(buckets.map((x) => [x.id, x]));
+  const objById = Object.fromEntries(objects.map((x) => [x.id, x]));
+  const placementsMissingRequiredAttr = fit.placements.filter((x: Placement) => {
+    const bucket = bucketById[x.bucketId];
+    const obj = objById[x.objId];
+
+    const requirements = new Set(bucket.attrs);
+    const objAttrs = new Set(obj.attrs);
+    return !objAttrs.isSubsetOf(requirements);
+  });
+  if (placementsMissingRequiredAttr.length > 0) {
+    return {
+      verdict: "invalid",
+      errors: placementsMissingRequiredAttr.map(
+        (x) => `Placement is missing at least one required attribute: (${x.bucketId}, ${x.objId})`,
+      ),
+    };
+  }
 
   // TODO: define object+loss function
 
