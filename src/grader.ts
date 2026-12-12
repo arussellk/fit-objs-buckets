@@ -9,7 +9,7 @@ export interface Bucket {
   /** objects placed in this bucket should have the following attribute distribution, as close as possible */
   fuzzyReqs: Req[];
 }
-interface Req {
+export interface Req {
   attr: Attr;
   min: number; // inclusive
   max: number; // inclusive

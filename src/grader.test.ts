@@ -5,7 +5,7 @@ import type { Fit, Placement } from "./fit.ts";
 import { gradeFit } from "./grader.ts";
 import type { Bucket, Obj, ReportCard } from "./grader.ts";
 
-describe("grader", () => {
+describe("gradeFit", () => {
   it("runs", () => {
     gradeFit([], [], { placements: [] });
   });
@@ -104,7 +104,7 @@ describe("grader", () => {
   });
 });
 
-const makeBucket = (b: Partial<Bucket>): Bucket => ({
+export const makeBucket = (b: Partial<Bucket>): Bucket => ({
   id: b.id ?? "b0",
   n: b.n ?? 0,
   attrs: b.attrs ?? [],
@@ -113,11 +113,14 @@ const makeBucket = (b: Partial<Bucket>): Bucket => ({
 const makeFit = (f: Partial<Fit>): Fit => ({
   placements: f.placements ?? [],
 });
-const makeObj = (o: Partial<Obj>): Obj => ({
+export const makeObj = (o: Partial<Obj>): Obj => ({
   id: o.id ?? "o0",
   attrs: o.attrs ?? [],
 });
-const makePlacement = (bucketId: Placement["bucketId"], objId: Placement["objId"]): Placement => ({
+export const makePlacement = (
+  bucketId: Placement["bucketId"],
+  objId: Placement["objId"],
+): Placement => ({
   bucketId,
   objId,
 });
