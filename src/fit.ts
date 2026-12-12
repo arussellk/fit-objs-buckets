@@ -1,4 +1,5 @@
 import type { Bucket, Obj, Req } from "./grader.ts";
+import type { Prng } from "./rand.ts";
 
 export interface Fit {
   placements: Placement[];
@@ -17,7 +18,12 @@ interface ReqWithTracking extends Req {
   objIds: Set<Obj["id"]>;
 }
 
-export function findFit(buckets: Bucket[], objects: Obj[]): Fit {
+export type FitCtx =
+  | { strategy: "greedy_pick_first_bucket" }
+  | { strategy: "greedy_pick_random_bucket"; prng: Prng };
+// TODO { strategy: "genetic", prng: Prng };
+
+export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
   const bucketById: Record<Bucket["id"], BucketWithTracking> = Object.fromEntries(
     buckets
       .map((b: Bucket) => ({
@@ -33,9 +39,8 @@ export function findFit(buckets: Bucket[], objects: Obj[]): Fit {
 
   for (const obj of objects) {
     const placements = validPlacements(bucketById, obj);
-    if (placements.length > 0) {
-      // TODO we can order valid placements in different ways to have different fill strategies
-      const { objId, bucketId } = placements[0];
+    if (isNonEmpty(placements)) {
+      const { objId, bucketId } = pickPlacement(ctx, placements);
       const bucket = bucketById[bucketId];
 
       // side-effects for bookkeeping
@@ -78,4 +83,23 @@ function validPlacements(
       }) satisfies Placement,
   );
   return placements;
+}
+
+/** greedy pick; only valid for certain strategies */
+function pickPlacement(ctx: FitCtx, placements: [Placement, ...Placement[]]): Placement {
+  const { strategy } = ctx;
+  if (strategy === "greedy_pick_first_bucket") {
+    return placements[0];
+  } else if (strategy === "greedy_pick_random_bucket") {
+    const r = ctx.prng();
+    const idx = Math.floor(r * placements.length);
+    return placements[idx];
+  } else {
+    const s: never = strategy;
+    throw new Error(`Unknown strategy: ${strategy}`);
+  }
+}
+
+function isNonEmpty<T>(l: T[]): l is [T, ...T[]] {
+  return l.length > 0;
 }
