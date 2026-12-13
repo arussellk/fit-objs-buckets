@@ -19,7 +19,7 @@ export interface Req {
  * Attributes that our Objs can have.
  * Closed set to simplify this example and delegate checks to the compiler.
  */
-type Attr = "red" | "green" | "blue" | "striped" | "spotted" | "small" | "medium" | "large";
+export type Attr = "red" | "green" | "blue" | "striped" | "spotted" | "small" | "medium" | "large";
 export interface Obj {
   id: `o${number}`;
   attrs: Attr[];
