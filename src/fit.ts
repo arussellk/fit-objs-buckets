@@ -69,17 +69,7 @@ export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
     }
   }
 
-  const fit: Fit = {
-    placements: Object.entries(bucketById).flatMap(([_id, b]) =>
-      Array.from(b.objIds).map(
-        (objId: Obj["id"]) =>
-          ({
-            bucketId: b.id,
-            objId,
-          }) satisfies Placement,
-      ),
-    ),
-  };
+  const fit = convertToFit(bucketById);
   return fit;
 }
 
@@ -120,4 +110,19 @@ function pickPlacement(ctx: FitCtx, placements: [Placement, ...Placement[]]): Pl
 
 function isNonEmpty<T>(l: T[]): l is [T, ...T[]] {
   return l.length > 0;
+}
+
+function convertToFit(bucketById: BucketWithTrackingById): Fit {
+  const fit: Fit = {
+    placements: Object.entries(bucketById).flatMap(([_id, b]) =>
+      Array.from(b.objIds).map(
+        (objId: Obj["id"]) =>
+          ({
+            bucketId: b.id,
+            objId,
+          }) satisfies Placement,
+      ),
+    ),
+  };
+  return fit;
 }
