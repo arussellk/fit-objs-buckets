@@ -20,11 +20,12 @@ interface ReqWithTracking extends Req {
 
 export type FitCtx =
   | { strategy: "greedy_pick_first_bucket" }
-  | { strategy: "greedy_pick_random_bucket"; prng: Prng };
-// TODO { strategy: "genetic", prng: Prng };
+  | { strategy: "greedy_pick_random_bucket"; prng: Prng }
+  | { strategy: "genetic"; prng: Prng };
 
-export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
-  const bucketById: Record<Bucket["id"], BucketWithTracking> = Object.fromEntries(
+type BucketWithTrackingById = Record<Bucket["id"], BucketWithTracking>;
+function initializeFitBucketById(buckets: Bucket[]): BucketWithTrackingById {
+  return Object.fromEntries(
     buckets
       .map((b: Bucket) => ({
         ...b,
@@ -36,18 +37,35 @@ export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
       }))
       .map((x) => [x.id, x]),
   );
+}
+
+// has side-effects
+function insertObj(bucket: BucketWithTracking, obj: Obj) {
+  bucket.objIds.add(obj.id);
+  for (const attr of obj.attrs) {
+    bucket.fuzzyReqs.find((x) => x.attr === attr)?.objIds.add(obj.id);
+  }
+}
+
+// has side-effects
+function removeObj(bucket: BucketWithTracking, obj: Obj) {
+  bucket.objIds.delete(obj.id);
+  for (const attr of obj.attrs) {
+    bucket.fuzzyReqs.find((x) => x.attr === attr)?.objIds.delete(obj.id);
+  }
+}
+
+export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
+  const bucketById = initializeFitBucketById(buckets);
 
   for (const obj of objects) {
     const placements = validPlacements(bucketById, obj);
     if (isNonEmpty(placements)) {
-      const { objId, bucketId } = pickPlacement(ctx, placements);
+      const { bucketId } = pickPlacement(ctx, placements);
       const bucket = bucketById[bucketId];
 
       // side-effects for bookkeeping
-      bucket.objIds.add(objId);
-      for (const attr of obj.attrs) {
-        bucket.fuzzyReqs.find((x) => x.attr === attr)?.objIds.add(objId);
-      }
+      insertObj(bucket, obj);
     }
   }
 
@@ -65,10 +83,7 @@ export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
   return fit;
 }
 
-function validPlacements(
-  bucketById: Record<Bucket["id"], BucketWithTracking>,
-  obj: Obj,
-): Placement[] {
+function validPlacements(bucketById: BucketWithTrackingById, obj: Obj): Placement[] {
   const objAttrs = new Set(obj.attrs);
   const allowedBuckets = Object.entries(bucketById)
     .map(([_id, b]) => b)
@@ -90,7 +105,10 @@ function pickPlacement(ctx: FitCtx, placements: [Placement, ...Placement[]]): Pl
   const { strategy } = ctx;
   if (strategy === "greedy_pick_first_bucket") {
     return placements[0];
-  } else if (strategy === "greedy_pick_random_bucket") {
+  } else if (strategy === "greedy_pick_random_bucket" || strategy === "genetic") {
+    // Fit strategy and placement strategy are _separate_ but _related_ ideas.
+    // Fit is the global logic, and a genetic fit strategy wants random placement
+    // picks too.
     const r = ctx.prng();
     const idx = Math.floor(r * placements.length);
     return placements[idx];
