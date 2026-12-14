@@ -1,5 +1,5 @@
-import type { Bucket, Obj, Req } from "./grader.ts";
-import type { Prng } from "./rand.ts";
+import { gradeFit, type Bucket, type Obj, type Req } from "./grader.ts";
+import { prng, type Prng } from "./rand.ts";
 
 export interface Fit {
   placements: Placement[];
@@ -18,10 +18,11 @@ interface ReqWithTracking extends Req {
   objIds: Set<Obj["id"]>;
 }
 
+type FitCtxGenetic = { strategy: "genetic"; prng: Prng };
 export type FitCtx =
   | { strategy: "greedy_pick_first_bucket" }
   | { strategy: "greedy_pick_random_bucket"; prng: Prng }
-  | { strategy: "genetic"; prng: Prng };
+  | FitCtxGenetic;
 
 type BucketWithTrackingById = Record<Bucket["id"], BucketWithTracking>;
 function initializeFitBucketById(buckets: Bucket[]): BucketWithTrackingById {
@@ -55,9 +56,8 @@ function removeObj(bucket: BucketWithTracking, obj: Obj) {
   }
 }
 
-export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
-  const bucketById = initializeFitBucketById(buckets);
-
+// has side-effects
+function fillObjs(ctx: FitCtx, bucketById: BucketWithTrackingById, objects: Obj[]) {
   for (const obj of objects) {
     const placements = validPlacements(bucketById, obj);
     if (isNonEmpty(placements)) {
@@ -68,9 +68,109 @@ export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
       insertObj(bucket, obj);
     }
   }
+}
 
-  const fit = convertToFit(bucketById);
-  return fit;
+export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
+  const { strategy } = ctx;
+  const isGreedy =
+    strategy === "greedy_pick_first_bucket" || strategy === "greedy_pick_random_bucket";
+  if (isGreedy) {
+    const bucketById = initializeFitBucketById(buckets);
+
+    fillObjs(ctx, bucketById, objects);
+
+    const fit = convertToFit(bucketById);
+    return fit;
+  } else if (strategy === "genetic") {
+    return findFitGenetic(ctx, { buckets, objs: objects });
+  }
+
+  throw new Error(`Unsupported fit strategy: ${strategy}`);
+}
+
+interface Problem {
+  buckets: Bucket[];
+  objs: Obj[];
+}
+
+const [startGeneration, maxGenerationInclusive] = [1, 10];
+const evictionRate = 0.2;
+const familySize = 10;
+function findFitGenetic(ctx: FitCtxGenetic, p: Problem): Fit {
+  // initialize a family
+  const family: BucketWithTrackingById[] = Array(familySize)
+    .fill(null)
+    .map((_) => {
+      const b = initializeFitBucketById(p.buckets);
+      fillObjs(ctx, b, p.objs);
+      return b;
+    });
+
+  for (let gen = startGeneration; gen <= maxGenerationInclusive; gen++) {
+    // We could cull the worst-performing fits at the start of each generation.
+    // This can help escape local minima.
+    for (const [idx, bucketWithTrackingById] of family.entries()) {
+      if (gen > startGeneration) {
+        mutate(ctx, p, bucketWithTrackingById, gen);
+      }
+
+      const fit = convertToFit(bucketWithTrackingById);
+      const g = gradeFit(p.buckets, p.objs, fit);
+      if (g.verdict === "incomplete") {
+        console.log(`gen=${gen};i=${idx}: ${g.score}`);
+      }
+      if (g.verdict === "complete") {
+        console.log(`found a complete fit gen=${gen};i=${idx}`);
+        return fit;
+      }
+    }
+  }
+
+  throw new Error("Multiple generations not impelemented yet.");
+}
+function mutate(
+  ctx: FitCtxGenetic,
+  p: Problem,
+  bucketWithTrackingById: BucketWithTrackingById,
+  generation: number,
+): BucketWithTrackingById {
+  if (generation > maxGenerationInclusive) {
+    return bucketWithTrackingById;
+  }
+
+  // TODO problem statement could hold objById and bucketById
+  const objById = Object.fromEntries(p.objs.map((x) => [x.id, x]));
+
+  // evict
+  for (const [id, bucket] of Object.entries(bucketWithTrackingById)) {
+    for (const objId of bucket.objIds) {
+      const r = ctx.prng();
+      if (r < evictionRate) {
+        removeObj(bucket, objById[objId]);
+      }
+    }
+  }
+
+  // make new picks
+  const usedObjIds = Object.entries(bucketWithTrackingById)
+    .map(([_, bucket]) => bucket.objIds)
+    .reduce((acc, bucket) => {
+      return acc.union(bucket);
+    }, new Set<Obj["id"]>());
+  const unusedObjs: Obj[] = p.objs.filter((x) => !usedObjIds.has(x.id));
+  const shuffledUnused = shuffled(ctx.prng, unusedObjs);
+  for (const obj of shuffledUnused) {
+    const placements = validPlacements(bucketWithTrackingById, obj);
+    if (isNonEmpty(placements)) {
+      const { bucketId } = pickPlacement(ctx, placements);
+      const bucket = bucketWithTrackingById[bucketId];
+
+      // side-effects for bookkeeping
+      insertObj(bucket, obj);
+    }
+  }
+
+  return bucketWithTrackingById;
 }
 
 function validPlacements(bucketById: BucketWithTrackingById, obj: Obj): Placement[] {
@@ -125,4 +225,14 @@ function convertToFit(bucketById: BucketWithTrackingById): Fit {
     ),
   };
   return fit;
+}
+
+// https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
+function shuffled<T>(rng: Prng, original: T[]): T[] {
+  const copy = [...original];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
