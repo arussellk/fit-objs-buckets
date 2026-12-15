@@ -10,6 +10,12 @@ export interface Placement {
   objId: Obj["id"];
 }
 
+/** mutable */
+interface FitTracker {
+  bucketById: BucketWithTrackingById;
+  objById: Record<Obj["id"], Obj>;
+}
+type BucketWithTrackingById = Record<Bucket["id"], BucketWithTracking>;
 interface BucketWithTracking extends Bucket {
   objIds: Set<Obj["id"]>;
   fuzzyReqs: ReqWithTracking[];
@@ -24,20 +30,22 @@ export type FitCtx =
   | { strategy: "greedy_pick_random_bucket"; prng: Prng }
   | FitCtxGenetic;
 
-type BucketWithTrackingById = Record<Bucket["id"], BucketWithTracking>;
-function initializeFitBucketById(buckets: Bucket[]): BucketWithTrackingById {
-  return Object.fromEntries(
-    buckets
-      .map((b: Bucket) => ({
-        ...b,
-        objIds: new Set<Obj["id"]>(),
-        fuzzyReqs: b.fuzzyReqs.map((r: Req) => ({
-          ...r,
+function initializeFitTracker(buckets: Bucket[], objs: Obj[]): FitTracker {
+  return {
+    bucketById: Object.fromEntries(
+      buckets
+        .map((b: Bucket) => ({
+          ...b,
           objIds: new Set<Obj["id"]>(),
-        })),
-      }))
-      .map((x) => [x.id, x]),
-  );
+          fuzzyReqs: b.fuzzyReqs.map((r: Req) => ({
+            ...r,
+            objIds: new Set<Obj["id"]>(),
+          })),
+        }))
+        .map((x) => [x.id, x]),
+    ),
+    objById: Object.fromEntries(objs.map((x) => [x.id, x])),
+  };
 }
 
 // has side-effects
@@ -56,13 +64,12 @@ function removeObj(bucket: BucketWithTracking, obj: Obj) {
   }
 }
 
-// has side-effects
-function fillObjs(ctx: FitCtx, bucketById: BucketWithTrackingById, objects: Obj[]) {
-  for (const obj of objects) {
-    const placements = validPlacements(bucketById, obj);
+function fillObjs(ctx: FitCtx, tracker: FitTracker) {
+  for (const [_id, obj] of Object.entries(tracker.objById)) {
+    const placements = validPlacements(tracker.bucketById, obj);
     if (isNonEmpty(placements)) {
       const { bucketId } = pickPlacement(ctx, placements);
-      const bucket = bucketById[bucketId];
+      const bucket = tracker.bucketById[bucketId];
 
       // side-effects for bookkeeping
       insertObj(bucket, obj);
@@ -70,19 +77,20 @@ function fillObjs(ctx: FitCtx, bucketById: BucketWithTrackingById, objects: Obj[
   }
 }
 
-export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
+export function findFit(ctx: FitCtx, buckets: Bucket[], objs: Obj[]): Fit {
   const { strategy } = ctx;
   const isGreedy =
     strategy === "greedy_pick_first_bucket" || strategy === "greedy_pick_random_bucket";
   if (isGreedy) {
-    const bucketById = initializeFitBucketById(buckets);
+    // const bucketById = initializeFitBucketById(buckets);
 
-    fillObjs(ctx, bucketById, objects);
+    const tracker = initializeFitTracker(buckets, objs);
+    fillObjs(ctx, tracker);
 
-    const fit = convertToFit(bucketById);
+    const fit = convertToFit(tracker.bucketById);
     return fit;
   } else if (strategy === "genetic") {
-    return findFitGenetic(ctx, buckets, objects);
+    return findFitGenetic(ctx, buckets, objs);
   }
 
   throw new Error(`Unsupported fit strategy: ${strategy}`);
@@ -93,23 +101,23 @@ const evictionRate = 0.2;
 const familySize = 10;
 function findFitGenetic(ctx: FitCtxGenetic, buckets: Bucket[], objs: Obj[]): Fit {
   // initialize a family
-  const family: BucketWithTrackingById[] = Array(familySize)
+  const trackers: FitTracker[] = Array(familySize)
     .fill(null)
     .map((_) => {
-      const b = initializeFitBucketById(buckets);
-      fillObjs(ctx, b, objs);
-      return b;
+      const t = initializeFitTracker(buckets, objs);
+      fillObjs(ctx, t);
+      return t;
     });
 
   for (let gen = startGeneration; gen <= maxGenerationInclusive; gen++) {
     // We could cull the worst-performing fits at the start of each generation.
     // This can help escape local minima.
-    for (const [idx, bucketWithTrackingById] of family.entries()) {
+    for (const [idx, tracker] of trackers.entries()) {
       if (gen > startGeneration) {
-        mutate(ctx, objs, bucketWithTrackingById, gen);
+        mutate(ctx, objs, tracker.bucketById, gen);
       }
 
-      const fit = convertToFit(bucketWithTrackingById);
+      const fit = convertToFit(tracker.bucketById);
       const g = gradeFit(buckets, objs, fit);
       if (g.verdict === "incomplete") {
         console.log(`gen=${gen};i=${idx}: ${g.score}`);
