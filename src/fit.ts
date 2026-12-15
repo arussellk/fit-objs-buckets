@@ -82,27 +82,22 @@ export function findFit(ctx: FitCtx, buckets: Bucket[], objects: Obj[]): Fit {
     const fit = convertToFit(bucketById);
     return fit;
   } else if (strategy === "genetic") {
-    return findFitGenetic(ctx, { buckets, objs: objects });
+    return findFitGenetic(ctx, buckets, objects);
   }
 
   throw new Error(`Unsupported fit strategy: ${strategy}`);
 }
 
-interface Problem {
-  buckets: Bucket[];
-  objs: Obj[];
-}
-
 const [startGeneration, maxGenerationInclusive] = [1, 10];
 const evictionRate = 0.2;
 const familySize = 10;
-function findFitGenetic(ctx: FitCtxGenetic, p: Problem): Fit {
+function findFitGenetic(ctx: FitCtxGenetic, buckets: Bucket[], objs: Obj[]): Fit {
   // initialize a family
   const family: BucketWithTrackingById[] = Array(familySize)
     .fill(null)
     .map((_) => {
-      const b = initializeFitBucketById(p.buckets);
-      fillObjs(ctx, b, p.objs);
+      const b = initializeFitBucketById(buckets);
+      fillObjs(ctx, b, objs);
       return b;
     });
 
@@ -111,11 +106,11 @@ function findFitGenetic(ctx: FitCtxGenetic, p: Problem): Fit {
     // This can help escape local minima.
     for (const [idx, bucketWithTrackingById] of family.entries()) {
       if (gen > startGeneration) {
-        mutate(ctx, p, bucketWithTrackingById, gen);
+        mutate(ctx, objs, bucketWithTrackingById, gen);
       }
 
       const fit = convertToFit(bucketWithTrackingById);
-      const g = gradeFit(p.buckets, p.objs, fit);
+      const g = gradeFit(buckets, objs, fit);
       if (g.verdict === "incomplete") {
         console.log(`gen=${gen};i=${idx}: ${g.score}`);
       }
@@ -130,7 +125,7 @@ function findFitGenetic(ctx: FitCtxGenetic, p: Problem): Fit {
 }
 function mutate(
   ctx: FitCtxGenetic,
-  p: Problem,
+  objs: Obj[],
   bucketWithTrackingById: BucketWithTrackingById,
   generation: number,
 ): BucketWithTrackingById {
@@ -139,7 +134,7 @@ function mutate(
   }
 
   // TODO problem statement could hold objById and bucketById
-  const objById = Object.fromEntries(p.objs.map((x) => [x.id, x]));
+  const objById = Object.fromEntries(objs.map((x) => [x.id, x]));
 
   // evict
   for (const [id, bucket] of Object.entries(bucketWithTrackingById)) {
@@ -157,7 +152,7 @@ function mutate(
     .reduce((acc, bucket) => {
       return acc.union(bucket);
     }, new Set<Obj["id"]>());
-  const unusedObjs: Obj[] = p.objs.filter((x) => !usedObjIds.has(x.id));
+  const unusedObjs: Obj[] = objs.filter((x) => !usedObjIds.has(x.id));
   const shuffledUnused = shuffled(ctx.prng, unusedObjs);
   for (const obj of shuffledUnused) {
     const placements = validPlacements(bucketWithTrackingById, obj);
