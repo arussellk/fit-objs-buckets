@@ -135,11 +135,11 @@ function findFitGenetic(ctx: FitCtxGenetic, buckets: Bucket[], objs: Obj[]): Fit
 
       const fit = convertToFit(ctx, tracker.bucketById);
       const g = gradeFit(buckets, objs, fit);
-      if (g.verdict === "incomplete") {
-        console.log(`gen=${gen};i=${idx}: ${g.score}`);
-      }
+      // if (g.verdict === "incomplete") {
+      //   console.log(`gen=${gen};i=${idx}: ${g.score}`);
+      // }
       if (g.verdict === "complete") {
-        console.log(`found a complete fit gen=${gen};i=${idx}`);
+        // console.log(`found a complete fit gen=${gen};i=${idx}`);
         return {
           ...fit,
           additionalConstructionInfo: `Fit found at generation=${gen}; i=${idx}.`,
