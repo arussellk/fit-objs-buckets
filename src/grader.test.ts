@@ -109,6 +109,7 @@ export const makeBucket = (b: Partial<Bucket>): Bucket => ({
 });
 const makeFit = (f: Partial<Fit>): Fit => ({
   placements: f.placements ?? [],
+  constructedWithCtx: f.constructedWithCtx ?? undefined,
 });
 export const makeObj = (o: Partial<Obj>): Obj => ({
   id: o.id ?? "o0",

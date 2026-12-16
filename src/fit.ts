@@ -3,6 +3,8 @@ import { prng, type Prng } from "./rand.ts";
 
 export interface Fit {
   placements: Placement[];
+  constructedWithCtx?: FitCtx;
+  additionalConstructionInfo?: string;
 }
 /** The assignment of an object to a bucket. */
 export interface Placement {
@@ -101,7 +103,7 @@ export function findFit(ctx: FitCtx, buckets: Bucket[], objs: Obj[]): Fit {
     const tracker = initializeFitTracker(buckets, objs);
     fillObjs(ctx, tracker);
 
-    const fit = convertToFit(tracker.bucketById);
+    const fit = convertToFit(ctx, tracker.bucketById);
     return fit;
   } else if (strategy === "genetic") {
     return findFitGenetic(ctx, buckets, objs);
@@ -131,14 +133,17 @@ function findFitGenetic(ctx: FitCtxGenetic, buckets: Bucket[], objs: Obj[]): Fit
         mutate(ctx, tracker, gen);
       }
 
-      const fit = convertToFit(tracker.bucketById);
+      const fit = convertToFit(ctx, tracker.bucketById);
       const g = gradeFit(buckets, objs, fit);
       if (g.verdict === "incomplete") {
         console.log(`gen=${gen};i=${idx}: ${g.score}`);
       }
       if (g.verdict === "complete") {
         console.log(`found a complete fit gen=${gen};i=${idx}`);
-        return fit;
+        return {
+          ...fit,
+          additionalConstructionInfo: `Fit found at generation=${gen}; i=${idx}.`,
+        };
       }
     }
   }
@@ -231,7 +236,7 @@ function isNonEmpty<T>(l: T[]): l is [T, ...T[]] {
   return l.length > 0;
 }
 
-function convertToFit(bucketById: BucketWithTrackingById): Fit {
+function convertToFit(ctx: FitCtx, bucketById: BucketWithTrackingById): Fit {
   const fit: Fit = {
     placements: Object.values(bucketById).flatMap((b) =>
       Array.from(b.objIds).map(
@@ -242,6 +247,7 @@ function convertToFit(bucketById: BucketWithTrackingById): Fit {
           }) satisfies Placement,
       ),
     ),
+    constructedWithCtx: ctx,
   };
   return fit;
 }
