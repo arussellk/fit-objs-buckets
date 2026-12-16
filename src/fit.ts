@@ -114,7 +114,7 @@ function findFitGenetic(ctx: FitCtxGenetic, buckets: Bucket[], objs: Obj[]): Fit
     // This can help escape local minima.
     for (const [idx, tracker] of trackers.entries()) {
       if (gen > startGeneration) {
-        mutate(ctx, objs, tracker.bucketById, gen);
+        mutate(ctx, tracker, gen);
       }
 
       const fit = convertToFit(tracker.bucketById);
@@ -131,49 +131,52 @@ function findFitGenetic(ctx: FitCtxGenetic, buckets: Bucket[], objs: Obj[]): Fit
 
   throw new Error("Multiple generations not impelemented yet.");
 }
+
+// NOTE: if mutate instead returns a new FitTracker, the entire search can probably be side-effect free.
+// There will be more array and set allocations; will need to check performance implications.
 function mutate(
   ctx: FitCtxGenetic,
-  objs: Obj[],
-  bucketWithTrackingById: BucketWithTrackingById,
+  tracker: FitTracker,
+  // objs: Obj[],
+  // bucketWithTrackingById: BucketWithTrackingById,
   generation: number,
-): BucketWithTrackingById {
+): void {
   if (generation > maxGenerationInclusive) {
-    return bucketWithTrackingById;
+    return;
   }
 
-  // TODO problem statement could hold objById and bucketById
-  const objById = Object.fromEntries(objs.map((x) => [x.id, x]));
-
   // evict
-  for (const [id, bucket] of Object.entries(bucketWithTrackingById)) {
+  for (const [_id, bucket] of Object.entries(tracker.bucketById)) {
     for (const objId of bucket.objIds) {
       const r = ctx.prng();
       if (r < evictionRate) {
-        removeObj(bucket, objById[objId]);
+        removeObj(bucket, tracker.objById[objId]);
       }
     }
   }
 
   // make new picks
-  const usedObjIds = Object.entries(bucketWithTrackingById)
+  const usedObjIds = Object.entries(tracker.bucketById)
     .map(([_, bucket]) => bucket.objIds)
     .reduce((acc, bucket) => {
       return acc.union(bucket);
     }, new Set<Obj["id"]>());
-  const unusedObjs: Obj[] = objs.filter((x) => !usedObjIds.has(x.id));
+  const unusedObjs: Obj[] = Object.entries(tracker.objById)
+    .map(([_id, obj]) => obj)
+    .filter((x) => !usedObjIds.has(x.id));
   const shuffledUnused = shuffled(ctx.prng, unusedObjs);
   for (const obj of shuffledUnused) {
-    const placements = validPlacements(bucketWithTrackingById, obj);
+    const placements = validPlacements(tracker.bucketById, obj);
     if (isNonEmpty(placements)) {
       const { bucketId } = pickPlacement(ctx, placements);
-      const bucket = bucketWithTrackingById[bucketId];
+      const bucket = tracker.bucketById[bucketId];
 
       // side-effects for bookkeeping
       insertObj(bucket, obj);
     }
   }
 
-  return bucketWithTrackingById;
+  return;
 }
 
 function validPlacements(bucketById: BucketWithTrackingById, obj: Obj): Placement[] {
