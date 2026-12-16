@@ -7,14 +7,20 @@
   "type": "module",
   "main": "main.ts",
   "scripts": {
-    "build-ui-bundle": "esbuild src/app.tsx --bundle --format=esm --outfile=out.js",
+    "build-ui-bundle": "esbuild src/ui/root.tsx --minify --analyze --bundle --format=esm --outfile=dist/app.js",
     "fmt": "oxfmt",
     "start": "node src/main.ts",
     "test": "node --test",
     "type-check": "tsc"
   },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "oxfmt": "^0.82.0",
     "typescript": "^7.0.2"
