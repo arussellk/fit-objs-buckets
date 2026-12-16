@@ -7,7 +7,7 @@
   "type": "module",
   "main": "main.ts",
   "scripts": {
-    "build-ui-bundle": "esbuild src/ui/root.tsx --minify --analyze --bundle --format=esm --outfile=dist/app.js",
+    "build-ui:app": "esbuild src/ui/root.tsx --external:react --external:react-dom --analyze --bundle --format=esm --outfile=dist/app.js",
     "fmt": "oxfmt",
     "start": "node src/main.ts",
     "test": "node --test",

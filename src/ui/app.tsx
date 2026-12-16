@@ -50,9 +50,6 @@ export const App = () => {
   ];
   return (
     <>
-      <h1>App</h1>
-      <p>Some descriptive text</p>
-
       <BucketList buckets={buckets} />
       <ObjList objs={objs} />
       <FitList buckets={buckets} objs={objs} fits={fits} />
