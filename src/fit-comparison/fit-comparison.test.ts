@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { findFit, type Fit, type FitCtx } from "../fit.ts";
 import { gradeFit, type Bucket, type ReportCard } from "../grader.ts";
 import { prng } from "../rand.ts";
-import { pool1 } from "./pool1.test.ts";
+import { pool1 } from "./pool1.ts";
 
 describe("fit comparison", () => {
   const buckets: Bucket[] = [
