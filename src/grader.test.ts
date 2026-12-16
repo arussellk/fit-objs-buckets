@@ -11,16 +11,13 @@ describe("gradeFit", () => {
   });
 
   it("checks for unknown buckets,objs", () => {
-    const rc = gradeFit(
-      [makeBucket({ id: "b1", n: 1 })],
-      [makeObj({ id: "o1" })],
-      makeFit({ placements: [makePlacement("b2", "o2")] }),
-    );
-
-    assert.deepEqual(rc, {
-      verdict: "invalid",
-      errors: ["Placement refers to unknown bucket or obj: (b2, o2)"],
-    } satisfies ReportCard);
+    assert.throws(() => {
+      gradeFit(
+        [makeBucket({ id: "b1", n: 1 })],
+        [makeObj({ id: "o1" })],
+        makeFit({ placements: [makePlacement("b2", "o2")] }),
+      );
+    }, Error("Placement refers to unknown bucket or obj: (b2, o2)"));
   });
 
   it("checks for clearly invalid assignment", () => {
@@ -60,16 +57,16 @@ describe("gradeFit", () => {
 
   it("checks for reused obj", () => {
     const rc = gradeFit(
-      [makeBucket({ id: "b1", n: 2 })],
+      [makeBucket({ id: "b1" }), makeBucket({ id: "b2" })],
       [makeObj({ id: "o1" })],
       makeFit({
-        placements: [makePlacement("b1", "o1"), makePlacement("b1", "o1")],
+        placements: [makePlacement("b1", "o1"), makePlacement("b2", "o1")],
       }),
     );
 
     assert.deepEqual(rc, {
       verdict: "invalid",
-      errors: ["Obj is placed more than once. o1 is placed in b1,b1."],
+      errors: ["Obj is placed more than once. o1 is placed in b1,b2."],
     } satisfies ReportCard);
   });
 

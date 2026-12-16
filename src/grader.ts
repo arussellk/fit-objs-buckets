@@ -1,4 +1,4 @@
-import type { Fit, Placement } from "./fit.ts";
+import { initializeFitTracker, type Fit, type FitTracker, type Placement } from "./fit.ts";
 
 export interface Bucket {
   id: `b${number}`;
@@ -30,7 +30,17 @@ export type ReportCard =
   | { verdict: "incomplete"; score: number; warnings: string[] } // the fit is incomplete
   | { verdict: "complete"; score: 1 }; // the fit has filled every bucket
 
-export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCard {
+export function gradeFitTracker(tracker: FitTracker): ReportCard {
+  const placements: Placement[] = Object.values(tracker.bucketById).flatMap((bucket) =>
+    Array.from(bucket.objIds).map(
+      (objId) =>
+        ({
+          bucketId: bucket.id,
+          objId,
+        }) satisfies Placement,
+    ),
+  );
+
   // check for placements that refer to unknown buckets or unknown objects
   const knownBucketIds = new Set(Object.keys(tracker.bucketById));
   const knownObjIds = new Set(Object.keys(tracker.objById));
@@ -61,11 +71,9 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
   }
 
   // check for placements that violate absolute attribute requirements
-  const bucketById = Object.fromEntries(buckets.map((x) => [x.id, x]));
-  const objById = Object.fromEntries(objects.map((x) => [x.id, x]));
-  const placementsMissingRequiredAttr = fit.placements.filter((x: Placement) => {
-    const bucket = bucketById[x.bucketId];
-    const obj = objById[x.objId];
+  const placementsMissingRequiredAttr = placements.filter((x: Placement) => {
+    const bucket = tracker.bucketById[x.bucketId];
+    const obj = tracker.objById[x.objId];
 
     const objAttrs = new Set(obj.attrs);
     return !bucket.attrs.every((req) => objAttrs.has(req));
@@ -82,11 +90,11 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
   const bucketAndObjsInBuckets: {
     bucket: Bucket;
     objsInBucket: Obj[];
-  }[] = buckets.map((bucket: Bucket) => {
-    const objsInBucket: Obj[] = fit.placements
+  }[] = Object.values(tracker.bucketById).map((bucket: Bucket) => {
+    const objsInBucket: Obj[] = placements
       .filter((p: Placement) => p.bucketId === bucket.id)
       .map((p: Placement) => p.objId)
-      .map((objId: Obj["id"]) => objById[objId]);
+      .map((objId: Obj["id"]) => tracker.objById[objId]);
 
     return { bucket, objsInBucket };
   });
@@ -169,6 +177,11 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
     score: 1,
     verdict: "complete",
   };
+}
+
+export function gradeFit(buckets: Bucket[], objs: Obj[], fit: Fit): ReportCard {
+  const tracker = initializeFitTracker(buckets, objs, fit);
+  return gradeFitTracker(tracker);
 }
 
 interface GradedBucket {

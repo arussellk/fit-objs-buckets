@@ -11,7 +11,7 @@ export interface Placement {
 }
 
 /** mutable */
-interface FitTracker {
+export interface FitTracker {
   bucketById: BucketWithTrackingById;
   objById: Record<Obj["id"], Obj>;
 }
@@ -30,8 +30,8 @@ export type FitCtx =
   | { strategy: "greedy_pick_random_bucket"; prng: Prng }
   | FitCtxGenetic;
 
-function initializeFitTracker(buckets: Bucket[], objs: Obj[]): FitTracker {
-  return {
+export function initializeFitTracker(buckets: Bucket[], objs: Obj[], fit?: Fit): FitTracker {
+  const tracker: FitTracker = {
     bucketById: Object.fromEntries(
       buckets
         .map((b: Bucket) => ({
@@ -46,6 +46,20 @@ function initializeFitTracker(buckets: Bucket[], objs: Obj[]): FitTracker {
     ),
     objById: Object.fromEntries(objs.map((x) => [x.id, x])),
   };
+
+  for (const p of fit?.placements ?? []) {
+    const b = tracker.bucketById[p.bucketId];
+    const o = tracker.objById[p.objId];
+
+    // NOTE: There are two grading entrypoints: Fit and FitTracker.
+    // FitTracker uses Sets interally, so it is trickier to find this situation without a 'runtime' check like this.
+    if (b === undefined || o === undefined) {
+      throw new Error(`Placement refers to unknown bucket or obj: (${p.bucketId}, ${p.objId})`);
+    }
+    insertObj(b, o);
+  }
+
+  return tracker;
 }
 
 // has side-effects
