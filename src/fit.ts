@@ -65,7 +65,7 @@ function removeObj(bucket: BucketWithTracking, obj: Obj) {
 }
 
 function fillObjs(ctx: FitCtx, tracker: FitTracker) {
-  for (const [_id, obj] of Object.entries(tracker.objById)) {
+  for (const obj of Object.values(tracker.objById)) {
     const placements = validPlacements(tracker.bucketById, obj);
     if (isNonEmpty(placements)) {
       const { bucketId } = pickPlacement(ctx, placements);
@@ -146,7 +146,7 @@ function mutate(
   }
 
   // evict
-  for (const [_id, bucket] of Object.entries(tracker.bucketById)) {
+  for (const bucket of Object.values(tracker.bucketById)) {
     for (const objId of bucket.objIds) {
       const r = ctx.prng();
       if (r < evictionRate) {
@@ -156,13 +156,13 @@ function mutate(
   }
 
   // make new picks
-  const usedObjIds = Object.entries(tracker.bucketById)
-    .map(([_, bucket]) => bucket.objIds)
+  const usedObjIds = Object.values(tracker.bucketById)
+    .map((bucket) => bucket.objIds)
     .reduce((acc, bucket) => {
       return acc.union(bucket);
     }, new Set<Obj["id"]>());
-  const unusedObjs: Obj[] = Object.entries(tracker.objById)
-    .map(([_id, obj]) => obj)
+  const unusedObjs: Obj[] = Object.values(tracker.objById)
+    .map((obj) => obj)
     .filter((x) => !usedObjIds.has(x.id));
   const shuffledUnused = shuffled(ctx.prng, unusedObjs);
   for (const obj of shuffledUnused) {
@@ -181,8 +181,7 @@ function mutate(
 
 function validPlacements(bucketById: BucketWithTrackingById, obj: Obj): Placement[] {
   const objAttrs = new Set(obj.attrs);
-  const allowedBuckets = Object.entries(bucketById)
-    .map(([_id, b]) => b)
+  const allowedBuckets = Object.values(bucketById)
     .filter((b: Bucket) => b.attrs.every((x) => objAttrs.has(x)))
     .filter((b: BucketWithTracking) => b.objIds.size < b.n);
 
@@ -220,7 +219,7 @@ function isNonEmpty<T>(l: T[]): l is [T, ...T[]] {
 
 function convertToFit(bucketById: BucketWithTrackingById): Fit {
   const fit: Fit = {
-    placements: Object.entries(bucketById).flatMap(([_id, b]) =>
+    placements: Object.values(bucketById).flatMap((b) =>
       Array.from(b.objIds).map(
         (objId: Obj["id"]) =>
           ({

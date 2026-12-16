@@ -32,10 +32,10 @@ export type ReportCard =
 
 export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCard {
   // check for placements that refer to unknown buckets or unknown objects
-  const knownBuckets = new Set(buckets.map((x) => x.id));
-  const knownObjs = new Set(objects.map((x) => x.id));
-  const badRefs = fit.placements.filter(
-    (x) => !knownBuckets.has(x.bucketId) || !knownObjs.has(x.objId),
+  const knownBucketIds = new Set(Object.keys(tracker.bucketById));
+  const knownObjIds = new Set(Object.keys(tracker.objById));
+  const badRefs = placements.filter(
+    (x) => !knownBucketIds.has(x.bucketId) || !knownObjIds.has(x.objId),
   );
   if (badRefs.length > 0) {
     return {
@@ -47,7 +47,7 @@ export function gradeFit(buckets: Bucket[], objects: Obj[], fit: Fit): ReportCar
   }
 
   // check for objects that are placed more than once
-  const reusedObjs = Object.entries(Object.groupBy(fit.placements, (x) => x.objId)).filter(
+  const reusedObjs = Object.entries(Object.groupBy(placements, (x) => x.objId)).filter(
     ([_id, objs]) => (objs ?? []).length > 1,
   );
   if (reusedObjs.length > 0) {
